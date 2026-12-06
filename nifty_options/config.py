@@ -27,6 +27,7 @@ def _b(name, default):
 
 @dataclass
 class Config:
+    bot_name: str = field(default_factory=lambda: os.getenv("BOT_NAME", "AmanBot"))
     # paper = simulated fills (default). signal = paper + step-by-step alerts for placing the
     # order yourself in the Angel One app (no VPS/static IP needed). live = real orders, needs LIVE_CONFIRM=YES.
     mode: str = field(default_factory=lambda: os.getenv("MODE", "paper").lower())

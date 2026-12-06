@@ -53,7 +53,8 @@ class TradingBot:
 
     def status_text(self):
         with self.lock:
-            lines = [f"Mode: {self.cfg.mode.upper()} | Feed: {self.cfg.feed} | {'PAUSED' if self.paused else 'ACTIVE'}",
+            lines = [f"{self.cfg.bot_name}",
+                     f"Mode: {self.cfg.mode.upper()} | Feed: {self.cfg.feed} | {'PAUSED' if self.paused else 'ACTIVE'}",
                      f"Trades today: {self.risk.trades_today}/{self.cfg.max_trades_per_day}",
                      f"Realized P&L: Rs {self.risk.realized:,.0f}"]
             if self.position and self.now:
@@ -180,7 +181,7 @@ def main():
         start = datetime.now(IST).replace(tzinfo=None, hour=9, minute=15, second=0, microsecond=0)
         broker = DemoBroker(cfg, start)
         bot = TradingBot(cfg, broker, notifier)
-        notifier.send("Nifty options bot started in DEMO (synthetic data, paper fills).")
+        notifier.send(f"{cfg.bot_name} started in DEMO (synthetic data, paper fills).")
         if notifier.enabled:
             TelegramControl(notifier, bot).start()
         now, delay = start, float(__import__("os").getenv("DEMO_SPEED", "0.3"))
@@ -195,7 +196,7 @@ def main():
 
     broker = AngelBroker(cfg)
     bot = TradingBot(cfg, broker, notifier)
-    notifier.send(f"Nifty options bot started: MODE={cfg.mode.upper()}. Send /help for commands.")
+    notifier.send(f"{cfg.bot_name} started: MODE={cfg.mode.upper()}, FEED={cfg.feed.upper()}.")
     if notifier.enabled:
         TelegramControl(notifier, bot).start()
     summary_sent_for = None
@@ -214,7 +215,7 @@ def main():
         _time.sleep(cfg.poll_seconds)
     if bot.position:
         bot._exit("Kill switch", datetime.now(IST).replace(tzinfo=None))
-    notifier.send("Bot stopped.\n" + bot.summary())
+    notifier.send(f"{cfg.bot_name} stopped.\n" + bot.summary())
 
 
 if __name__ == "__main__":

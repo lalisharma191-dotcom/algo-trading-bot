@@ -2,6 +2,7 @@
 
 # paper = simulated (safe default). signal = alerts telling you what to buy/sell in the Angel One app
 # (you place orders yourself; no VPS needed). live = bot places real orders (needs LIVE_CONFIRM=YES + static IP)
+BOT_NAME=AmanBot
 MODE=paper
 LIVE_CONFIRM=
 # demo = synthetic data, no account needed. angel = real Angel One market data
