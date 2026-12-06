@@ -1,0 +1,70 @@
+"""Control the bot from your phone via Telegram. Only TELEGRAM_CHAT_ID is obeyed."""
+import logging
+import threading
+import time
+
+import requests
+
+log = logging.getLogger("telegram")
+
+HELP = ("/status - position, P&L, trades\n"
+        "/pause - stop new entries\n"
+        "/resume - allow new entries\n"
+        "/exit - square off open position now\n"
+        "/kill - square off and stop the bot\n"
+        "/help - this list")
+
+
+class Notifier:
+    """Prints always; also sends to Telegram when configured."""
+
+    def __init__(self, token: str = "", chat_id: str = ""):
+        self.token, self.chat_id = token, str(chat_id)
+        self.enabled = bool(token and chat_id)
+
+    def send(self, text: str):
+        log.info(text.replace("\n", " | "))
+        if not self.enabled:
+            return
+        try:
+            requests.post(f"https://api.telegram.org/bot{self.token}/sendMessage",
+                          json={"chat_id": self.chat_id, "text": text}, timeout=10)
+        except requests.RequestException as e:
+            log.warning("Telegram send failed: %s", e)
+
+
+class TelegramControl(threading.Thread):
+    def __init__(self, notifier: Notifier, bot):
+        super().__init__(daemon=True)
+        self.n, self.bot, self.offset = notifier, bot, None
+
+    def handle(self, chat_id: str, text: str):
+        if str(chat_id) != self.n.chat_id:
+            log.warning("Ignored message from unknown chat %s", chat_id)
+            return
+        cmd = text.strip().split()[0].split("@")[0].lower() if text.strip() else ""
+        actions = {
+            "/status": self.bot.status_text,
+            "/pause": self.bot.pause,
+            "/resume": self.bot.resume,
+            "/exit": self.bot.request_exit,
+            "/kill": self.bot.kill,
+            "/help": lambda: HELP,
+            "/start": lambda: HELP,
+        }
+        reply = actions.get(cmd, lambda: "Unknown command.\n" + HELP)()
+        self.n.send(reply)
+
+    def run(self):
+        url = f"https://api.telegram.org/bot{self.n.token}/getUpdates"
+        while True:
+            try:
+                r = requests.get(url, params={"timeout": 30, "offset": self.offset}, timeout=40).json()
+                for u in r.get("result", []):
+                    self.offset = u["update_id"] + 1
+                    msg = u.get("message") or {}
+                    if "text" in msg:
+                        self.handle(msg["chat"]["id"], msg["text"])
+            except Exception as e:  # keep polling no matter what
+                log.warning("Telegram poll error: %s", e)
+                time.sleep(5)
