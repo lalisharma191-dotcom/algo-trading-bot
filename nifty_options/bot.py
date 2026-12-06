@@ -174,7 +174,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler("nifty_bot.log")])
     cfg = Config().validate()
-    notifier = Notifier(cfg.telegram_token, cfg.telegram_chat_id)
+    notifier = Notifier(cfg.telegram_token, cfg.telegram_chat_id, cfg.local_alerts)
 
     if cfg.feed == "demo":
         start = datetime.now(IST).replace(tzinfo=None, hour=9, minute=15, second=0, microsecond=0)

@@ -1,5 +1,7 @@
 """Control the bot from your phone via Telegram. Only TELEGRAM_CHAT_ID is obeyed."""
 import logging
+import platform
+import subprocess
 import threading
 import time
 
@@ -15,15 +17,37 @@ HELP = ("/status - position, P&L, trades\n"
         "/help - this list")
 
 
-class Notifier:
-    """Prints always; also sends to Telegram when configured."""
+def local_alert(text: str):
+    """Alert on the device running the bot (used for trade signals, with or without Telegram)."""
+    title, _, body = text.partition("\n")
+    print("\n" + "=" * 40 + "\n" + text + "\n" + "=" * 40 + "\a", flush=True)
+    try:
+        if platform.system() == "Darwin":  # Mac: notification banner + spoken alert
+            msg = body.replace('"', "'")[:200]
+            subprocess.run(["osascript", "-e", f'display notification "{msg}" with title "{title}" sound name "Glass"'],
+                           timeout=5, check=False)
+            subprocess.Popen(["say", title.replace("SIGNAL:", "Signal")])
+            return
+        from plyer import notification  # Android (Pydroid) / Windows / Linux, if available
+        notification.notify(title=title, message=body[:250], timeout=30)
+    except Exception as e:  # alerts must never crash the bot
+        log.debug("local alert unavailable: %s", e)
 
-    def __init__(self, token: str = "", chat_id: str = ""):
+
+class Notifier:
+    """Prints always; trade/signal messages also pop a local alert; sends to Telegram when configured."""
+
+    ALERT_PREFIXES = ("SIGNAL", "[PAPER] BUY", "[PAPER] SELL", "[LIVE]", "ERROR")
+
+    def __init__(self, token: str = "", chat_id: str = "", local: bool = True):
         self.token, self.chat_id = token, str(chat_id)
         self.enabled = bool(token and chat_id)
+        self.local = local
 
     def send(self, text: str):
         log.info(text.replace("\n", " | "))
+        if self.local and text.startswith(self.ALERT_PREFIXES):
+            local_alert(text)
         if not self.enabled:
             return
         try:

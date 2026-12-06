@@ -44,6 +44,8 @@ class Config:
     telegram_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
     telegram_chat_id: str = field(default_factory=lambda: os.getenv("TELEGRAM_CHAT_ID", ""))
 
+    local_alerts: bool = field(default_factory=lambda: _b("LOCAL_ALERTS", "true"))
+
     # Instrument
     underlying: str = field(default_factory=lambda: os.getenv("UNDERLYING", "NIFTY"))
     index_token: str = field(default_factory=lambda: os.getenv("INDEX_TOKEN", "99926000"))
