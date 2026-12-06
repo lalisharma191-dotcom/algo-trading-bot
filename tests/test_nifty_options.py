@@ -131,3 +131,15 @@ def test_telegram_obeys_only_owner_chat():
     assert bot.paused is False          # stranger ignored
     ctl.handle("111", "/pause")
     assert bot.paused is True
+
+
+def test_parse_yahoo_chart():
+    import os
+    os.environ["BACKTEST_NO_RUN"] = "1"
+    import backtest_nifty
+    payload = {"chart": {"result": [{"timestamp": [1764560700, 1764561000],  # 2025-12-01 09:15 / 09:20 IST
+                                     "indicators": {"quote": [{"open": [1, 2], "high": [3, 4],
+                                                               "low": [0, 1], "close": [2, 3]}]}}]}}
+    df = backtest_nifty.parse_yahoo_chart(payload)
+    assert str(df.index[0]) == "2025-12-01 09:15:00"
+    assert list(df["close"]) == [2, 3]

@@ -1,6 +1,6 @@
 """Backtest the Nifty options strategy on REAL Nifty 5-minute data.
 
-  python3 backtest_nifty.py            # downloads last ~60 days from Yahoo (needs: pip install yfinance)
+  python3 backtest_nifty.py            # downloads last ~60 days of Nifty from Yahoo (only needs requests)
   python3 backtest_nifty.py data.csv   # or your own CSV with columns: datetime,open,high,low,close
 
 Option premium is APPROXIMATED (ATM premium ~0.45% of spot, delta 0.5, no time decay / IV change),
@@ -72,19 +72,34 @@ class BacktestBroker:
         return round(max(1.0, base + 0.5 * move), 2)
 
 
+YAHOO_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+
+
+def parse_yahoo_chart(payload):
+    """Turn Yahoo's chart JSON into an IST-naive OHLC DataFrame."""
+    res = payload["chart"]["result"][0]
+    q = res["indicators"]["quote"][0]
+    idx = (pd.to_datetime(res["timestamp"], unit="s", utc=True)
+           .tz_convert("Asia/Kolkata").tz_localize(None))
+    return pd.DataFrame({k: q[k] for k in ("open", "high", "low", "close")}, index=idx)
+
+
+def fetch_yahoo(symbol, rng, interval):
+    """Plain-requests download (works on Pydroid/Android, no yfinance needed)."""
+    import requests
+    r = requests.get(YAHOO_URL.format(symbol=symbol), params={"range": rng, "interval": interval},
+                     headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    r.raise_for_status()
+    return parse_yahoo_chart(r.json())
+
+
 def load_data(argv):
     if len(argv) > 1:
         df = pd.read_csv(argv[1])
         df.columns = [c.lower() for c in df.columns]
         df.index = pd.to_datetime(df.pop(df.columns[0]))
     else:
-        import yfinance as yf
-        df = yf.download("^NSEI", period="60d", interval="5m", progress=False, auto_adjust=False)
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
-        df.columns = [c.lower() for c in df.columns]
-        if df.index.tz is not None:
-            df.index = df.index.tz_convert("Asia/Kolkata").tz_localize(None)
+        df = fetch_yahoo("^NSEI", "60d", "5m")
     df = df[["open", "high", "low", "close"]].astype(float).dropna()
     return df[(df.index.time >= pd.Timestamp("09:15").time()) & (df.index.time < pd.Timestamp("15:30").time())]
 

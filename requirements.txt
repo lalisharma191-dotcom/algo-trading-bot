@@ -6,4 +6,3 @@ pyotp>=2.9
 logzero>=1.7
 websocket-client>=1.6
 pytest>=8.0
-yfinance>=0.2
