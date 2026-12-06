@@ -1,6 +1,7 @@
 # Copy this file to settings.txt and fill it in. NEVER share or commit settings.txt.
 
-# paper = simulated fills (safe default). live = real orders (also needs LIVE_CONFIRM=YES)
+# paper = simulated (safe default). signal = alerts telling you what to buy/sell in the Angel One app
+# (you place orders yourself; no VPS needed). live = bot places real orders (needs LIVE_CONFIRM=YES + static IP)
 MODE=paper
 LIVE_CONFIRM=
 # demo = synthetic data, no account needed. angel = real Angel One market data

@@ -27,7 +27,8 @@ def _b(name, default):
 
 @dataclass
 class Config:
-    # paper = simulated fills (default). live = real orders, needs LIVE_CONFIRM=YES.
+    # paper = simulated fills (default). signal = paper + step-by-step alerts for placing the
+    # order yourself in the Angel One app (no VPS/static IP needed). live = real orders, needs LIVE_CONFIRM=YES.
     mode: str = field(default_factory=lambda: os.getenv("MODE", "paper").lower())
     live_confirm: str = field(default_factory=lambda: os.getenv("LIVE_CONFIRM", ""))
     # angel = real market data from Angel One. demo = synthetic data, no login needed.
@@ -73,8 +74,8 @@ class Config:
     poll_seconds: int = field(default_factory=lambda: _i("POLL_SECONDS", "15"))
 
     def validate(self):
-        if self.mode not in ("paper", "live"):
-            raise ValueError("MODE must be 'paper' or 'live'")
+        if self.mode not in ("paper", "signal", "live"):
+            raise ValueError("MODE must be 'paper', 'signal' or 'live'")
         if self.feed not in ("angel", "demo"):
             raise ValueError("FEED must be 'angel' or 'demo'")
         if self.mode == "live":

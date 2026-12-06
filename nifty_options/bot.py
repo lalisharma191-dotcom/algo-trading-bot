@@ -85,6 +85,9 @@ class TradingBot:
         fill = self._execute(contract, qty, "BUY", premium)
         self.position = self.risk.open(contract, qty, fill, now)
         p = self.position
+        if self.cfg.mode == "signal":
+            self.n.send(signal_buy_text(p, sig.reason))
+            return
         self.n.send(f"[{self.cfg.mode.upper()}] BUY {contract.symbol} x{qty} @ {fill}\n"
                     f"SL {p.stop} | Target {p.target}\nWhy: {sig.reason}")
 
@@ -96,6 +99,9 @@ class TradingBot:
         self.trades.append((p.contract.symbol, p.entry, fill, p.qty, pnl, reason))
         self.position = None
         self.exit_requested = False
+        if self.cfg.mode == "signal":
+            self.n.send(signal_sell_text(p, fill, reason, pnl, self.risk.realized))
+            return
         self.n.send(f"[{self.cfg.mode.upper()}] SELL {p.contract.symbol} x{p.qty} @ {fill} ({reason})\n"
                     f"Trade P&L Rs {pnl:,.0f} | Day P&L Rs {self.risk.realized:,.0f}")
 
@@ -134,6 +140,30 @@ class TradingBot:
         for s, e, x, q, pnl, r in self.trades:
             lines.append(f"  {s} {e} -> {x} x{q}: Rs {pnl:,.0f} ({r})")
         return "\n".join(lines)
+
+
+def app_search_name(c) -> str:
+    """How the contract is shown/searched in the Angel One app, e.g. 'NIFTY 08 DEC 24550 CE'."""
+    return f"{c.underlying if hasattr(c, 'underlying') else 'NIFTY'} {c.expiry:%d %b}".upper() + f" {int(c.strike)} {c.side}"
+
+
+def signal_buy_text(p, reason) -> str:
+    c, lots = p.contract, p.qty // p.contract.lot_size
+    return (f"SIGNAL: BUY {c.side} NOW\n"
+            f"Angel One app -> search: {app_search_name(c)}\n"
+            f"BUY | Qty {p.qty} ({lots} lot) | MARKET | Intraday\n"
+            f"Price now ~Rs {p.entry}\n"
+            f"Then place SELL stop-loss (SL-M) trigger Rs {p.stop}\n"
+            f"Target: sell at Rs {p.target} (bot will also alert)\n"
+            f"Skip if price is already > Rs {round(p.entry * 1.05, 1)}\n"
+            f"Why: {reason}")
+
+
+def signal_sell_text(p, price, reason, pnl, day_pnl) -> str:
+    return (f"SIGNAL: EXIT NOW ({reason})\n"
+            f"Angel One app -> {app_search_name(p.contract)} -> SELL Qty {p.qty} MARKET\n"
+            f"(cancel your pending stop-loss order first)\n"
+            f"Price now ~Rs {price} | Trade P&L ~Rs {pnl:,.0f} | Day ~Rs {day_pnl:,.0f}")
 
 
 def market_open(now: datetime) -> bool:

@@ -143,3 +143,16 @@ def test_parse_yahoo_chart():
     df = backtest_nifty.parse_yahoo_chart(payload)
     assert str(df.index[0]) == "2025-12-01 09:15:00"
     assert list(df["close"]) == [2, 3]
+
+
+def test_signal_mode_alert_text():
+    from nifty_options.bot import signal_buy_text, signal_sell_text
+    from nifty_options.risk import Position
+    c = OptionContract("NIFTY08DEC2624550CE", "1", 24550, "CE", date(2026, 12, 8), 65)
+    p = Position(c, 65, 112.8, 84.6, 169.2, datetime(2026, 12, 7, 10, 0))
+    t = signal_buy_text(p, "ORB breakout")
+    assert "NIFTY 08 DEC 24550 CE" in t and "Qty 65 (1 lot)" in t and "84.6" in t
+    assert "SELL Qty 65" in signal_sell_text(p, 150, "Target hit", 2418, 2418)
+    cfg = Config()
+    cfg.mode = "signal"
+    cfg.validate()
