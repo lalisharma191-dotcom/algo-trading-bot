@@ -1,0 +1,35 @@
+# Copy this file to settings.txt and fill it in. NEVER share or commit settings.txt.
+
+# paper = simulated fills (safe default). live = real orders (also needs LIVE_CONFIRM=YES)
+MODE=paper
+LIVE_CONFIRM=
+# demo = synthetic data, no account needed. angel = real Angel One market data
+FEED=demo
+
+# Angel One SmartAPI (smartapi.angelbroking.com -> create app). Enable TOTP in Angel One.
+ANGEL_API_KEY=
+ANGEL_CLIENT_CODE=
+ANGEL_PIN=
+ANGEL_TOTP_SECRET=
+
+# Telegram: create bot with @BotFather, get your chat id from @userinfobot
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
+# Risk
+CAPITAL=100000
+RISK_PER_TRADE=0.02
+MAX_LOTS=1
+SL_PCT=0.25
+TARGET_PCT=0.50
+BREAKEVEN_AT_PCT=0.25
+MAX_TRADES_PER_DAY=3
+MAX_DAILY_LOSS_PCT=0.03
+ENTRY_START=09:30
+ENTRY_END=14:30
+SQUARE_OFF=15:15
+
+# Contract selection (0 = ATM). Lot size is read from Angel's scrip master; LOT_SIZE is only a fallback.
+STRIKE_OFFSET=0
+AVOID_EXPIRY_DAY=true
+LOT_SIZE=65
