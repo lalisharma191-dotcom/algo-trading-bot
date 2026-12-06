@@ -56,7 +56,7 @@ def _ask(prompt, default=""):
 
 def _setup_wizard():
     """Ask for keys on screen and write settings.txt, so nothing has to be edited by hand."""
-    print("\n=== AmanBot setup ===")
+    print("\n=== AmanBot setup ===\n(Paste na ho to: Stop karein, my_keys.py kholkar keys wahan bharein.)")
     if _ask("Angel One keys abhi bharne hain? (y = haan, n = demo chalao)", "y").lower() != "y":
         return None
     values = {
@@ -89,15 +89,49 @@ def _setup_wizard():
     sys.exit(1)
 
 
+def _load_my_keys():
+    """Keys typed into my_keys.py (easiest to edit/paste in Pydroid's editor). Returns True if complete."""
+    path = os.path.join(HERE, "my_keys.py")
+    if not os.path.isfile(path):
+        return False
+    ns = {}
+    try:
+        exec(open(path).read(), ns)
+    except Exception as e:
+        print("my_keys.py mein galti hai (quotes check karein):", e)
+        return False
+    keys = ("ANGEL_CLIENT_CODE", "ANGEL_PIN", "ANGEL_API_KEY", "ANGEL_TOTP_SECRET")
+    vals = {k: str(ns.get(k, "")).strip().replace(" ", "") for k in keys}
+    if not all(vals.values()):
+        if any(vals.values()):
+            print("my_keys.py adhoori hai. Khaali:", ", ".join(k for k, v in vals.items() if not v))
+        return False
+    vals["ANGEL_CLIENT_CODE"] = vals["ANGEL_CLIENT_CODE"].upper()
+    vals["ANGEL_TOTP_SECRET"] = vals["ANGEL_TOTP_SECRET"].upper()
+    os.environ.update(vals)
+    os.environ["CAPITAL"] = str(ns.get("CAPITAL", "100000")).replace(",", "").strip() or "100000"
+    os.environ["MODE"] = str(ns.get("MODE", "signal")).strip().lower() or "signal"
+    os.environ.setdefault("FEED", "angel")
+    os.environ.setdefault("BOT_NAME", "AmanBot")
+    os.environ["FEED"] = "angel"
+    print("Keys loaded from my_keys.py")
+    return True
+
+
 settings = _find_settings()
+if not settings and _load_my_keys():
+    settings = "my_keys.py"
 if not settings:
     settings = _setup_wizard()
-if settings:
+if settings == "my_keys.py":
+    pass
+elif settings:
     print("Settings file:", settings)
 else:
     settings = os.path.join(HERE, "settings.example.txt")
     print("settings.txt not found -> using settings.example.txt (DEMO mode)")
-load_dotenv(settings, override=True)
+if settings != "my_keys.py":
+    load_dotenv(settings, override=True)
 print("MODE =", os.getenv("MODE"), "| FEED =", os.getenv("FEED"),
       "| Angel keys filled:", all(os.getenv(k) for k in
                                   ("ANGEL_API_KEY", "ANGEL_CLIENT_CODE", "ANGEL_PIN", "ANGEL_TOTP_SECRET")))
