@@ -17,9 +17,32 @@ def _find_project_dir():
     for root in ("/storage/emulated/0", "/sdcard", os.path.expanduser("~")):
         for pattern in ("*", "Download/*", "Download/*/*", "Documents/*", "Documents/*/*", "*/*"):
             cands += sorted(glob.glob(os.path.join(root, pattern)), reverse=True)
+    valid = []
     for d in cands:
-        if os.path.isfile(os.path.join(d, "nifty_options", "bot.py")):
-            return d
+        if os.path.isfile(os.path.join(d, "nifty_options", "bot.py")) and d not in valid:
+            valid.append(d)
+    if valid:
+        # The folder of the file actually being run wins; otherwise prefer the copy whose keys are
+        # filled in, then the one with settings.txt, then the most recently changed.
+        if valid[0] in cands[:2]:
+            return valid[0]
+
+        def rank(d):
+            keys = os.path.join(d, "my_keys.py")
+            filled = 0
+            if os.path.isfile(keys):
+                txt = open(keys, errors="ignore").read()
+                filled = sum(1 for k in ("ANGEL_CLIENT_CODE", "ANGEL_PIN", "ANGEL_API_KEY", "ANGEL_TOTP_SECRET")
+                             if f'{k} = ""' not in txt and k in txt)
+            has_settings = os.path.isfile(os.path.join(d, "settings.txt"))
+            mtime = max((os.path.getmtime(os.path.join(d, f)) for f in ("my_keys.py", "settings.txt", "run_mobile.py")
+                         if os.path.isfile(os.path.join(d, f))), default=0)
+            return (filled, has_settings, mtime)
+
+        best = max(valid, key=rank)
+        if len(valid) > 1:
+            print("Bot ke", len(valid), "folder mile; ye use ho raha hai (keys wala):")
+        return best
     sys.exit("Could not find the 'nifty_options' folder. Keep run_mobile.py inside the extracted "
              "algo-trading-bot folder (e.g. Download/algo-trading-bot-...).")
 
