@@ -24,6 +24,7 @@ def _find_project_dir():
              "algo-trading-bot folder (e.g. Download/algo-trading-bot-...).")
 
 
+START_CWD = os.getcwd()
 HERE = _find_project_dir()
 os.chdir(HERE)
 sys.path.insert(0, HERE)
@@ -33,7 +34,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 def _find_settings():
     """Look for settings.txt in the project folder and other places Pydroid may have saved it."""
-    folders = [HERE, os.path.dirname(HERE), os.getcwd(), os.path.expanduser("~"),
+    folders = [HERE, os.path.dirname(HERE), START_CWD, os.path.expanduser("~"),
                "/storage/emulated/0/Download", "/storage/emulated/0/Documents", "/storage/emulated/0",
                "/sdcard/Download", "/sdcard"]
     names = ["settings.txt", "settings.txt.txt", "settings", "Settings.txt"]
