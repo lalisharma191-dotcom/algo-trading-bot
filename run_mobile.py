@@ -46,7 +46,52 @@ def _find_settings():
     return None
 
 
+def _ask(prompt, default=""):
+    try:
+        val = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip()
+    except EOFError:
+        return default
+    return (val or default).replace(" ", "")
+
+
+def _setup_wizard():
+    """Ask for keys on screen and write settings.txt, so nothing has to be edited by hand."""
+    print("\n=== AmanBot setup ===")
+    if _ask("Angel One keys abhi bharne hain? (y = haan, n = demo chalao)", "y").lower() != "y":
+        return None
+    values = {
+        "BOT_NAME": "AmanBot",
+        "MODE": "signal",
+        "FEED": "angel",
+        "LOCAL_ALERTS": "true",
+        "ANGEL_CLIENT_CODE": _ask("Client ID (jaise A123456)").upper(),
+        "ANGEL_PIN": _ask("Login PIN"),
+        "ANGEL_API_KEY": _ask("SmartAPI API Key"),
+        "ANGEL_TOTP_SECRET": _ask("TOTP secret (QR ke neeche wala code)").upper(),
+        "CAPITAL": _ask("Trading capital in Rs (sirf number)", "100000").replace(",", ""),
+        "MAX_LOTS": "1",
+    }
+    missing = [k for k, v in values.items() if not v]
+    if missing:
+        print("Ye khaali reh gaye:", ", ".join(missing), "-> setup cancel. Dobara Run karein.")
+        sys.exit(1)
+    text = "".join(f"{k}={v}\n" for k, v in values.items())
+    for folder in (HERE, "/storage/emulated/0/Download", os.path.expanduser("~")):
+        path = os.path.join(folder, "settings.txt")
+        try:
+            with open(path, "w") as f:
+                f.write(text)
+            print("Saved:", path, "(ye file kisi ko mat bhejna)")
+            return path
+        except OSError:
+            continue
+    print("settings.txt save nahi ho payi (storage permission check karein).")
+    sys.exit(1)
+
+
 settings = _find_settings()
+if not settings:
+    settings = _setup_wizard()
 if settings:
     print("Settings file:", settings)
 else:
@@ -60,4 +105,15 @@ os.environ.setdefault("DEMO_SPEED", "0.05")
 
 from nifty_options.bot import main  # noqa: E402
 
-main()
+try:
+    main()
+except ModuleNotFoundError as e:
+    pkg = {"SmartApi": "smartapi-python", "pyotp": "pyotp", "logzero": "logzero",
+           "websocket": "websocket-client", "dotenv": "python-dotenv"}.get(e.name, e.name)
+    print(f"\nPackage missing: {e.name}\nPydroid -> menu -> Pip -> install: {pkg}\nPhir dobara Run karein.")
+except OSError as e:  # includes requests' ConnectionError / ProxyError
+    print(f"\nInternet / Angel One server se connect nahi hua: {type(e).__name__}\n"
+          "WiFi/data check karein aur dobara Run karein.")
+except RuntimeError as e:
+    print(f"\n{e}\nClient ID / PIN / API key / TOTP secret check karein. Galat ho to settings.txt delete "
+          f"karke dobara Run karein, setup phir se poochega.")
