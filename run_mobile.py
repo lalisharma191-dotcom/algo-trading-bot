@@ -31,11 +31,30 @@ print("Project folder:", HERE)
 
 from dotenv import load_dotenv  # noqa: E402
 
-settings = os.path.join(HERE, "settings.txt")
-if not os.path.exists(settings):
+def _find_settings():
+    """Look for settings.txt in the project folder and other places Pydroid may have saved it."""
+    folders = [HERE, os.path.dirname(HERE), os.getcwd(), os.path.expanduser("~"),
+               "/storage/emulated/0/Download", "/storage/emulated/0/Documents", "/storage/emulated/0",
+               "/sdcard/Download", "/sdcard"]
+    names = ["settings.txt", "settings.txt.txt", "settings", "Settings.txt"]
+    for folder in folders:
+        for name in names:
+            p = os.path.join(folder, name)
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+settings = _find_settings()
+if settings:
+    print("Settings file:", settings)
+else:
     settings = os.path.join(HERE, "settings.example.txt")
     print("settings.txt not found -> using settings.example.txt (DEMO mode)")
 load_dotenv(settings, override=True)
+print("MODE =", os.getenv("MODE"), "| FEED =", os.getenv("FEED"),
+      "| Angel keys filled:", all(os.getenv(k) for k in
+                                  ("ANGEL_API_KEY", "ANGEL_CLIENT_CODE", "ANGEL_PIN", "ANGEL_TOTP_SECRET")))
 os.environ.setdefault("DEMO_SPEED", "0.05")
 
 from nifty_options.bot import main  # noqa: E402
