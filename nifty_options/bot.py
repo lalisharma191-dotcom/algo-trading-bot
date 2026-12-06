@@ -203,6 +203,8 @@ def main():
     while not bot.stopped:
         now = datetime.now(IST).replace(tzinfo=None)
         try:
+            if now.weekday() < 5 and time(9, 0) <= now.time() <= time(15, 30):
+                broker.contracts(now.date())  # load option list before the open (cached per day)
             if market_open(now):
                 bot.tick(now)
             elif now.time() > time(15, 30) and summary_sent_for != now.date() and now.weekday() < 5:
