@@ -156,3 +156,51 @@ def test_signal_mode_alert_text():
     cfg = Config()
     cfg.mode = "signal"
     cfg.validate()
+
+
+def test_angel_candles_fetched_only_when_new_candle_due():
+    from nifty_options.broker import AngelBroker, parse_candles
+
+    class FakeApi:
+        calls = 0
+
+        def getCandleData(self, p):
+            FakeApi.calls += 1
+            end = datetime.strptime(p["todate"], "%Y-%m-%d %H:%M")
+            t, rows = datetime(2026, 12, 7, 9, 15), []
+            while t + timedelta(minutes=5) <= end:
+                rows.append([t.strftime("%Y-%m-%dT%H:%M:%S+05:30"), 1, 2, 0, 1.5, 0])
+                t += timedelta(minutes=5)
+            return {"data": rows}
+
+    b = AngelBroker.__new__(AngelBroker)
+    b.cfg, b.api, b._candles, b._last_fetch = Config(), FakeApi(), None, None
+    now = datetime(2026, 12, 7, 9, 42, 30)
+    df = b.candles(now)
+    assert df.index[-1] == datetime(2026, 12, 7, 9, 35)
+    for s in range(15, 150, 15):          # polling every 15 s until 9:45:05 -> no new calls
+        b.candles(now + timedelta(seconds=s))
+    assert FakeApi.calls == 1
+    df = b.candles(datetime(2026, 12, 7, 9, 45, 10))
+    assert FakeApi.calls == 2 and df.index[-1] == datetime(2026, 12, 7, 9, 40)
+    assert parse_candles({"data": None}).empty
+
+
+def test_rate_limit_retry():
+    from nifty_options import broker as br
+
+    b = br.AngelBroker.__new__(br.AngelBroker)
+    n = {"c": 0}
+
+    def flaky():
+        n["c"] += 1
+        if n["c"] == 1:
+            raise Exception("Access denied because of exceeding access rate")
+        return "ok"
+
+    orig = br._time.sleep
+    br._time.sleep = lambda s: None
+    try:
+        assert b._call(flaky) == "ok" and n["c"] == 2
+    finally:
+        br._time.sleep = orig

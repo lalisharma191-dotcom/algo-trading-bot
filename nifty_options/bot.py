@@ -200,6 +200,7 @@ def main():
     if notifier.enabled:
         TelegramControl(notifier, bot).start()
     summary_sent_for = None
+    last_error = {}
     while not bot.stopped:
         now = datetime.now(IST).replace(tzinfo=None)
         try:
@@ -212,8 +213,17 @@ def main():
                 bot.trades.clear()
                 summary_sent_for = now.date()
         except Exception as e:  # never crash silently with a position open
-            log.exception("tick failed")
-            notifier.send(f"ERROR: {e}. Bot keeps running; check the position in the Angel One app.")
+            msg = str(e)
+            rate_limited = "access rate" in msg.lower()
+            log.warning("tick failed: %s", msg)
+            key = "rate" if rate_limited else msg[:80]
+            if last_error.get(key) is None or now - last_error[key] > timedelta(minutes=10):
+                last_error[key] = now
+                hint = ("Angel One rate limit: bot 1 minute ruk kar phir try karega."
+                        if rate_limited else "Bot keeps running; check any open position in the Angel One app.")
+                notifier.send(f"ERROR: {msg[:200]}\n{hint}")
+            if rate_limited:
+                _time.sleep(60)
         _time.sleep(cfg.poll_seconds)
     if bot.position:
         bot._exit("Kill switch", datetime.now(IST).replace(tzinfo=None))

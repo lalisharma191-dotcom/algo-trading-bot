@@ -1,6 +1,7 @@
 """Market data + order execution. AngelBroker = real SmartAPI. DemoBroker = synthetic, no login."""
 import logging
 import random
+import time as _time
 from datetime import date, datetime, timedelta
 from typing import List
 
@@ -17,6 +18,19 @@ def closed_candles(df: pd.DataFrame, now: datetime) -> pd.DataFrame:
     return df[df.index + CANDLE <= now]
 
 
+def parse_candles(resp) -> pd.DataFrame:
+    """SmartAPI getCandleData reply -> OHLC DataFrame indexed by IST-naive candle start."""
+    rows = (resp or {}).get("data") or []
+    df = pd.DataFrame(rows, columns=["ts", "open", "high", "low", "close", "volume"])
+    if df.empty:
+        return pd.DataFrame(columns=["open", "high", "low", "close"], index=pd.DatetimeIndex([]), dtype=float)
+    idx = pd.to_datetime(df.pop("ts"))
+    if idx.dt.tz is not None:
+        idx = idx.dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
+    df.index = pd.DatetimeIndex(idx)
+    return df[["open", "high", "low", "close"]].astype(float)
+
+
 class AngelBroker:
     def __init__(self, cfg):
         import pyotp
@@ -31,6 +45,8 @@ class AngelBroker:
         log.info("Logged in to Angel One as %s", cfg.angel_client_code)
         self._contracts = None
         self._contracts_day = None
+        self._candles = None
+        self._last_fetch = None
 
     def contracts(self, today: date) -> List[OptionContract]:
         if self._contracts_day != today:
@@ -39,21 +55,39 @@ class AngelBroker:
             log.info("Loaded %d %s option contracts", len(self._contracts), self.cfg.underlying)
         return self._contracts
 
+    def _call(self, fn, *args):
+        """Call SmartAPI; on Angel's rate-limit reply wait a little and retry once."""
+        for attempt in range(2):
+            try:
+                return fn(*args)
+            except Exception as e:
+                if "access rate" in str(e).lower() and attempt == 0:
+                    log.warning("Angel One rate limit, retrying in 3s")
+                    _time.sleep(3)
+                    continue
+                raise
+
     def candles(self, now: datetime) -> pd.DataFrame:
-        resp = self.api.getCandleData({
+        """Index 5-min candles. Fetched only when a new candle should have closed (Angel rate limits)."""
+        if self._candles is not None and len(self._candles):
+            next_close = self._candles.index[-1] + 2 * CANDLE + timedelta(seconds=5)
+            if now < next_close and now.date() == self._candles.index[-1].date():
+                return closed_candles(self._candles, now)
+            if self._last_fetch and now - self._last_fetch < timedelta(seconds=20):
+                return closed_candles(self._candles, now)
+        self._last_fetch = now
+        resp = self._call(self.api.getCandleData, {
             "exchange": "NSE",
             "symboltoken": self.cfg.index_token,
             "interval": "FIVE_MINUTE",
             "fromdate": (now - timedelta(days=5)).strftime("%Y-%m-%d 09:15"),
             "todate": now.strftime("%Y-%m-%d %H:%M"),
         })
-        rows = (resp or {}).get("data") or []
-        df = pd.DataFrame(rows, columns=["ts", "open", "high", "low", "close", "volume"])
-        df.index = pd.to_datetime(df.pop("ts")).dt.tz_localize(None)
-        return closed_candles(df.astype(float), now)
+        self._candles = closed_candles(parse_candles(resp), now)
+        return self._candles
 
     def ltp(self, c: OptionContract, now: datetime) -> float:
-        resp = self.api.ltpData("NFO", c.symbol, c.token)
+        resp = self._call(self.api.ltpData, "NFO", c.symbol, c.token)
         return float(resp["data"]["ltp"])
 
     def place(self, c: OptionContract, qty: int, side: str) -> str:

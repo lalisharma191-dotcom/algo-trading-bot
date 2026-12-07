@@ -28,7 +28,10 @@ def local_alert(text: str):
                            timeout=5, check=False)
             subprocess.Popen(["say", title.replace("SIGNAL:", "Signal")])
             return
-        from plyer import notification  # Android (Pydroid) / Windows / Linux, if available
+        import os
+        if "ANDROID_ROOT" in os.environ:  # Pydroid terminal: no notification API, banner above is the alert
+            return
+        from plyer import notification  # Windows / Linux desktop, if installed
         notification.notify(title=title, message=body[:250], timeout=30)
     except Exception as e:  # alerts must never crash the bot
         log.debug("local alert unavailable: %s", e)
